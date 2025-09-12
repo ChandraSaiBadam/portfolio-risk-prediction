@@ -77,7 +77,7 @@ def calculate_var(returns, confidence=0.95, method='historical'):
     """
     try:
         if len(returns) == 0:
-            return 0.0
+            raise ValueError("Empty returns array provided")
 
         if method == 'historical':
             return calculate_var_historical(returns, confidence)
@@ -85,6 +85,9 @@ def calculate_var(returns, confidence=0.95, method='historical'):
             return calculate_var_variance_covariance(returns, confidence)
         else:
             raise ValueError("Method not supported. Choose 'historical' or 'variance_covariance'")
+    except ValueError as e:
+        # Re-raise ValueError for proper error handling
+        raise e
     except Exception as e:
         print(f"Error calculating VaR: {e}")
         return 0.0
