@@ -37,21 +37,52 @@ def train_volatility_model(ticker):
     return model
 
 def forecast_volatility(ticker, days=7):
-    # Load model
+    """
+    Forecast volatility for a given ticker with proper error handling.
+    """
     project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     model_path = os.path.join(project_root, 'models', f'{ticker}_volatility_model.pkl')
 
     try:
         model = joblib.load(model_path)
     except FileNotFoundError:
-        return 0.0  # Return 0 if model not found
+        print(f"Model not found for {ticker}")
+        return 0.0
+    except Exception as e:
+        print(f"Error loading model for {ticker}: {e}")
+        return 0.0
 
-    # Load latest data
-    df = prepare_features_for_model(ticker)
-    latest = df.iloc[-1][['MA10', 'MA30', 'RSI', 'MACD', 'MACD_hist', 'MACD_signal', 'Lag1_Return', 'Lag2_Return', 'Volatility_10']].values.reshape(1, -1)
+    try:
+        # Load latest data
+        df = prepare_features_for_model(ticker)
 
-    # For simplicity, predict the next day's volatility
-    prediction = model.predict(latest)[0]
+        if df.empty or len(df) < 30:
+            print(f"Insufficient data for {ticker}")
+            return 0.0
 
-    # For multiple days, repeat or use a loop, but for now return the prediction
-    return prediction
+        # Get latest features
+        feature_cols = ['MA10', 'MA30', 'RSI', 'MACD', 'MACD_hist', 'MACD_signal', 'Lag1_Return', 'Lag2_Return', 'Volatility_10']
+        latest_data = df.iloc[-1][feature_cols]
+
+        # Check for NaN values
+        if latest_data.isnull().any():
+            print(f"Missing data in features for {ticker}")
+            return 0.0
+
+        latest = latest_data.values.reshape(1, -1)
+
+        # Make prediction
+        prediction = model.predict(latest)[0]
+
+        # Validate prediction
+        if np.isnan(prediction) or prediction < 0:
+            print(f"Invalid prediction for {ticker}: {prediction}")
+            return 0.0
+
+        # For multiple days, we could implement a more sophisticated approach
+        # For now, return the single-day prediction
+        return float(prediction)
+
+    except Exception as e:
+        print(f"Error forecasting volatility for {ticker}: {e}")
+        return 0.0
